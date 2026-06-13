@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkedIn Games — Family Edition</title>
+  <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button class="btn-icon" id="btn-back" hidden aria-label="Back">←</button>
+        <h1 class="logo" id="page-title">Games</h1>
+      </div>
+      <div class="top-bar-right">
+        <button class="user-chip" id="user-chip" title="Switch player">
+          <span class="avatar" id="user-avatar">D</span>
+          <span id="user-name">Dad</span>
+        </button>
+      </div>
+    </header>
+    <main id="main"></main>
+  </div>
+
+  <div class="modal-overlay" id="user-modal" hidden>
+    <div class="modal">
+      <h2>Who's playing?</h2>
+      <p class="muted">Choose a player for today's puzzles</p>
+      <div class="user-picker" id="user-picker">
+        <div class="user-option selected" data-id="dad">
+          <span class="avatar dad">D</span>
+          <div><div class="name">Dad</div><div class="sub">0/8 today</div></div>
+        </div>
+        <div class="user-option" data-id="george">
+          <span class="avatar george">G</span>
+          <div><div class="name">George</div><div class="sub">0/8 today</div></div>
+        </div>
+        <div class="user-option" data-id="grace">
+          <span class="avatar grace">G</span>
+          <div><div class="name">Grace</div><div class="sub">0/8 today</div></div>
+        </div>
+      </div>
+      <button class="btn-text" id="close-user-modal">Cancel</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="js/rng.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/daily.js"></script>
+  <script src="js/puzzle-dedup.js"></script>
+  <script src="js/timer.js"></script>
+  <script src="js/data/categories.js"></script>
+  <script src="js/data/words.js"></script>
+  <script src="js/puzzles/pinpoint.js"></script>
+  <script src="js/puzzles/queens.js"></script>
+  <script src="js/puzzles/tango.js"></script>
+  <script src="js/puzzles/sudoku.js"></script>
+  <script src="js/puzzles/crossclimb.js"></script>
+  <script src="js/puzzles/zip.js"></script>
+  <script src="js/puzzles/patches.js"></script>
+  <script src="js/puzzles/wend.js"></script>
+  <script src="js/games/pinpoint.js"></script>
+  <script src="js/games/queens.js"></script>
+  <script src="js/games/tango.js"></script>
+  <script src="js/games/sudoku.js"></script>
+  <script src="js/games/crossclimb.js"></script>
+  <script src="js/games/zip.js"></script>
+  <script src="js/games/patches.js"></script>
+  <script src="js/games/wend.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
