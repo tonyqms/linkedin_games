@@ -165,12 +165,37 @@
     return regions;
   }
 
+  function regionSizes(regions, n) {
+    var sizes = {};
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var reg = regions[r][c];
+        sizes[reg] = (sizes[reg] || 0) + 1;
+      }
+    }
+    return sizes;
+  }
+
+  function singletonRegionCount(regions, n) {
+    var sizes = regionSizes(regions, n);
+    var count = 0;
+    Object.keys(sizes).forEach(function (k) {
+      if (sizes[k] === 1) count++;
+    });
+    return count;
+  }
+
+  function regionsDifficultyOk(regions, n) {
+    return singletonRegionCount(regions, n) <= 2;
+  }
+
   function buildPuzzle(n, rng) {
-    var tries = n >= 9 ? 600 : 300;
+    var tries = n >= 9 ? 1200 : n >= 8 ? 800 : 500;
     for (var attempt = 0; attempt < tries; attempt++) {
       var regions = partitionRegions(n, rng);
       if (!regions) continue;
       if (regionIds(regions, n).length !== n) continue;
+      if (!regionsDifficultyOk(regions, n)) continue;
       if (countSolutions(regions, n, 2) !== 1) continue;
       var solution = solvePuzzle(regions, n);
       if (!solution || !placementFitsRegions(solution, regions, n)) continue;
@@ -196,10 +221,16 @@
         }
         for (var fallback = n; fallback >= 7; fallback--) {
           if (fallback === n) continue;
-          var alt = buildPuzzle(fallback, rng);
-          if (alt) return alt;
+          for (var fb = 0; fb < 12; fb++) {
+            var alt = buildPuzzle(fallback, rng);
+            if (alt) return alt;
+          }
         }
-        return buildPuzzle(7, rng);
+        for (var last = 0; last < 200; last++) {
+          var finalPuzzle = buildPuzzle(7, rng);
+          if (finalPuzzle) return finalPuzzle;
+        }
+        throw new Error('Queens puzzle generation failed');
       }, function (p) {
         var regKey = p.regions.map(function (row) { return row.join(''); }).join(';');
         var solKey = p.solution.map(function (row) { return row.join(''); }).join(';');

@@ -2,25 +2,27 @@
   function render(container, ctx) {
     var puzzle = CrossclimbPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'crossclimb', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'crossclimb', existing); return; }
+    var isReview = !!existing;
 
     var len = puzzle.length;
-    var phase = 'guess'; // guess | reorder | compound | solved
+    var phase = isReview ? 'solved' : 'guess';
     var slotOrder = puzzle.slotOrder.slice();
-    var slotInputs = slotOrder.map(function () { return ''; });
-    var slotSolved = slotOrder.map(function () { return false; });
-    var rowOrder = slotOrder.slice();
-    var topInput = '';
-    var bottomInput = '';
-    var topSolved = false;
-    var bottomSolved = false;
+    var slotInputs = isReview
+      ? slotOrder.map(function (i) { return puzzle.chain[i]; })
+      : slotOrder.map(function () { return ''; });
+    var slotSolved = slotOrder.map(function () { return isReview; });
+    var rowOrder = isReview ? [0, 1, 2, 3, 4] : slotOrder.slice();
+    var topInput = isReview ? puzzle.top : '';
+    var bottomInput = isReview ? puzzle.bottom : '';
+    var topSolved = isReview;
+    var bottomSolved = isReview;
     var activeCap = 'top';
-    var hints = 0;
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
     var dragFrom = null;
-    var orderDir = null;
+    var orderDir = isReview ? 'forward' : null;
     var activeSlot = null;
     var hintCooldownUntil = 0;
     var revealCooldownUntil = 0;
@@ -216,15 +218,26 @@
           '</div>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'crossclimb');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'crossclimb');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'cc-solved-state');
+      }
 
       container.querySelector('#btn-reveal-row').onclick = revealRow;
       container.querySelector('#btn-hint').onclick = revealLetter;
       activeSlot = firstUnsolvedSlot();
-      cooldownTimer = setInterval(tickCooldowns, 50);
-      tickCooldowns();
+      if (!isReview) {
+        cooldownTimer = setInterval(tickCooldowns, 50);
+        tickCooldowns();
+      }
       renderBoard();
       updateActionButtons();
+      if (isReview) App.renderReviewFooter(container, ctx, 'crossclimb', existing);
     }
 
     function updateActionButtons() {
@@ -582,5 +595,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.crossclimb = { id: 'crossclimb', name: 'Crossclimb', tagline: 'Unlock a trivia ladder', icon: '🪜', render: render };
+  global.Games.crossclimb = {
+    id: 'crossclimb',
+    name: 'Crossclimb',
+    tagline: 'Unlock a trivia ladder',
+    icon: '🪜',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

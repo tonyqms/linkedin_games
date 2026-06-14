@@ -165,6 +165,50 @@
     localStorage.removeItem(KEY);
   }
 
+  function getProfileStats(userId, gameId) {
+    if (!PERSIST_ENABLED) return { played: 0 };
+    var data = load();
+    var rows = [];
+    Object.keys(data.results || {}).forEach(function (key) {
+      var parts = key.split('|');
+      if (parts.length === 3 && parts[1] === gameId && parts[2] === userId) {
+        rows.push(Object.assign({ date: parts[0] }, data.results[key]));
+      }
+    });
+    if (!rows.length) return { played: 0, gameId: gameId };
+
+    if (gameId === 'pinpoint') {
+      var guesses = rows.map(function (r) { return (r.extra && r.extra.guesses) || 0; }).filter(function (g) { return g > 0; });
+      var scores = rows.map(function (r) { return r.score || 0; });
+      var sumG = guesses.reduce(function (a, b) { return a + b; }, 0);
+      var sumS = scores.reduce(function (a, b) { return a + b; }, 0);
+      return {
+        played: rows.length,
+        gameId: gameId,
+        bestGuesses: guesses.length ? Math.min.apply(null, guesses) : null,
+        avgGuesses: guesses.length ? (sumG / guesses.length).toFixed(1) : null,
+        bestScore: scores.length ? Math.max.apply(null, scores) : null,
+        avgScore: scores.length ? (sumS / scores.length).toFixed(1) : null
+      };
+    }
+
+    var times = rows.map(function (r) { return r.timeMs || 0; });
+    var hints = rows.map(function (r) { return r.hints || 0; });
+    var scores2 = rows.map(function (r) { return r.score || 0; });
+    var sumT = times.reduce(function (a, b) { return a + b; }, 0);
+    var sumH = hints.reduce(function (a, b) { return a + b; }, 0);
+    var sumS2 = scores2.reduce(function (a, b) { return a + b; }, 0);
+    return {
+      played: rows.length,
+      gameId: gameId,
+      bestTime: times.length ? Math.min.apply(null, times) : null,
+      avgTime: times.length ? Math.round(sumT / times.length) : null,
+      avgHints: hints.length ? (sumH / hints.length).toFixed(1) : null,
+      bestScore: scores2.length ? Math.max.apply(null, scores2) : null,
+      avgScore: scores2.length ? (sumS2 / scores2.length).toFixed(1) : null
+    };
+  }
+
   global.GameStorage = {
     PERSIST_ENABLED: PERSIST_ENABLED,
     USERS: USERS,
@@ -180,6 +224,7 @@
     getStreak: getStreak,
     getPlayedToday: getPlayedToday,
     getLeaderboard: getLeaderboard,
+    getProfileStats: getProfileStats,
     getTodayStats: getTodayStats,
     clearAll: clearAll
   };

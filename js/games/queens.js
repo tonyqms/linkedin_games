@@ -61,21 +61,23 @@
   function render(container, ctx) {
     var puzzle = QueensPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'queens', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'queens', existing); return; }
+    var isReview = !!existing;
 
     var n = puzzle.size;
     var board = [];
     var history = [];
-    var hints = 0;
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
     var hintCooldown = null;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
     var exampleIdx = 0;
 
     for (var r = 0; r < n; r++) {
       board[r] = [];
-      for (var c = 0; c < n; c++) board[r][c] = 0;
+      for (var c = 0; c < n; c++) {
+        board[r][c] = isReview && puzzle.solution[r][c] ? 2 : 0;
+      }
     }
 
     function cloneBoard() {
@@ -178,16 +180,25 @@
           '</details>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'queens');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'queens');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'queens-solved-state');
+      }
 
       container.querySelector('#btn-reset').onclick = resetBoard;
       container.querySelector('#btn-undo').onclick = undo;
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) hintCooldown = GameTimer.bindHintCooldown(container, hint);
       container.querySelector('#ex-prev').onclick = function () { exampleIdx = (exampleIdx + EXAMPLES.length - 1) % EXAMPLES.length; renderExample(); };
       container.querySelector('#ex-next').onclick = function () { exampleIdx = (exampleIdx + 1) % EXAMPLES.length; renderExample(); };
 
       renderExample();
       renderBoard();
+      if (isReview) App.renderReviewFooter(container, ctx, 'queens', existing);
     }
 
     function renderExample() {
@@ -352,5 +363,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.queens = { id: 'queens', name: 'Queens', tagline: 'Crown each region', icon: '👑', render: render };
+  global.Games.queens = {
+    id: 'queens',
+    name: 'Queens',
+    tagline: 'Crown each region',
+    icon: '👑',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

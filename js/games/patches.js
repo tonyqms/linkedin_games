@@ -17,21 +17,35 @@
   }
 
   function clueMark(clue) {
-    return '<div class="patches-clue-icon">' + shapeSvg(clue.shape, clue.color) +
-      '<span class="patches-num-in">' + clue.area + '</span></div>';
+    var num = clue.showNumber !== false
+      ? '<span class="patches-num-in">' + clue.area + '</span>'
+      : '';
+    return '<div class="patches-clue-icon' + (num ? '' : ' patches-clue-shape-only') + '">' +
+      shapeSvg(clue.shape, clue.color) + num + '</div>';
   }
 
   function render(container, ctx) {
     var puzzle = PatchesPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'patches', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'patches', existing); return; }
+    var isReview = !!existing;
 
-    var placements = [];
-    var hints = 0;
+    var placements = isReview ? puzzle.solution.map(function (patch) {
+      var clue = puzzle.clues.find(function (c) { return c.r === patch.r && c.c === patch.c; });
+      return {
+        clueR: patch.r,
+        clueC: patch.c,
+        r: patch.r,
+        c: patch.c,
+        h: patch.h,
+        w: patch.w,
+        color: clue ? clue.color : '#888'
+      };
+    }) : [];
+    var hints = isReview ? (existing.hints || 0) : 0;
     var dragStart = null;
     var timer = null;
     var hintCooldown = null;
-    var solved = false;
+    var solved = isReview;
     var gridPx = GameTimer.contentWidth();
 
     function build() {
@@ -50,11 +64,19 @@
               '<span class="legend-item"><span class="legend-icon-wrap">' + shapeSvg('wide', LEGEND_COLORS.wide) + '</span> Wide rectangle</span>' +
               '<span class="legend-item"><span class="legend-icon-wrap">' + shapeSvg('any', LEGEND_COLORS.any) + '</span> Any shape</span>' +
             '</div>' +
-            '<p>The number inside each clue is how many cells that patch must cover.</p>' +
+            '<p>Some clues show a number — that is how many cells the patch covers. Others show only the shape; deduce the size from the grid.</p>' +
           '</div>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'patches');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'patches');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'patches-solved-state');
+      }
 
       container.querySelector('#btn-reset').onclick = function () {
         if (solved) return;
@@ -66,8 +88,9 @@
         placements.pop();
         renderBoard();
       };
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) hintCooldown = GameTimer.bindHintCooldown(container, hint);
       renderBoard();
+      if (isReview) App.renderReviewFooter(container, ctx, 'patches', existing);
     }
 
     function hint() {
@@ -154,7 +177,7 @@
 
           var h = r2 - r1 + 1, w = c2 - c1 + 1;
           if (!PatchesPuzzle.shapeValid(w, h, clue.shape)) return;
-          if (w * h !== clue.area) return;
+          if (clue.showNumber !== false && w * h !== clue.area) return;
           if (clue.r < r1 || clue.r > r2 || clue.c < c1 || clue.c > c2) return;
           for (var rr2 = r1; rr2 <= r2; rr2++)
             for (var cc2 = c1; cc2 <= c2; cc2++)
@@ -200,5 +223,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.patches = { id: 'patches', name: 'Patches', tagline: 'Piece it together', icon: '🧩', render: render };
+  global.Games.patches = {
+    id: 'patches',
+    name: 'Patches',
+    tagline: 'Piece it together',
+    icon: '🧩',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

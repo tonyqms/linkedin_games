@@ -4,17 +4,22 @@
   function render(container, ctx) {
     var puzzle = WendPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'wend', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'wend', existing); return; }
+    var isReview = !!existing;
 
-    var foundWords = [];
+    var foundWords = isReview ? puzzle.words.map(function (w, i) {
+      return {
+        word: w,
+        path: puzzle.solutionPaths[i].map(function (p) { return p.slice(); })
+      };
+    }) : [];
     var currentPath = [];
     var hintedCells = {};
-    var hints = 0;
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
     var hintCooldown = null;
     var dragging = false;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
 
     function wordColor(word) {
       var idx = puzzle.words.indexOf(word);
@@ -150,13 +155,24 @@
             puzzle.wordLengths.join(', ') + ' letters). Use every tile exactly once.</p></div>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'wend');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'wend');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'wend-solved-state');
+      }
 
       container.querySelector('#btn-reset').onclick = reset;
       container.querySelector('#btn-undo').onclick = undo;
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) {
+        hintCooldown = GameTimer.bindHintCooldown(container, hint);
+        bindDrag();
+      }
       renderAll();
-      bindDrag();
+      if (isReview) App.renderReviewFooter(container, ctx, 'wend', existing);
     }
 
     function bindDrag() {
@@ -377,5 +393,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.wend = { id: 'wend', name: 'Wend', tagline: 'Weave through words', icon: '🔤', render: render };
+  global.Games.wend = {
+    id: 'wend',
+    name: 'Wend',
+    tagline: 'Weave through words',
+    icon: '🔤',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

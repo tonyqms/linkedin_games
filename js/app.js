@@ -52,7 +52,60 @@
       var guesses = result.extra && result.extra.guesses;
       return '<strong>' + guesses + '</strong> guess' + (guesses === 1 ? '' : 'es');
     }
-    return '<strong>' + Daily.formatTime(result.timeMs) + '</strong>' + result.hints + ' hints';
+    return '<strong>' + Daily.formatTime(result.timeMs) + '</strong> · ' + result.hints + ' hints';
+  }
+
+  function formatReviewResult(gameId, result) {
+    if (gameId === 'pinpoint') {
+      var guesses = (result.extra && result.extra.guesses) || 0;
+      var won = !result.extra || result.extra.won !== false;
+      if (won) return 'Solved in ' + guesses + ' guess' + (guesses === 1 ? '' : 'es') + ' · Score ' + (result.score || 0);
+      return 'Out of guesses (' + guesses + ') · Score 0';
+    }
+    return Daily.formatTime(result.timeMs) + ' · ' + result.hints + ' hint' + (result.hints === 1 ? '' : 's') +
+      ' · Score ' + (result.score || 0);
+  }
+
+  function renderProfileStats(userId, gameId) {
+    var stats = GameStorage.getProfileStats(userId, gameId);
+    if (!stats.played) {
+      return '<p class="muted">No completed games yet.</p>';
+    }
+    if (gameId === 'pinpoint') {
+      return '<div class="profile-stats">' +
+        '<div class="profile-stat-row"><span>Games played</span><strong>' + stats.played + '</strong></div>' +
+        '<div class="profile-stat-row"><span>Best (fewest guesses)</span><strong>' + stats.bestGuesses + '</strong></div>' +
+        '<div class="profile-stat-row"><span>Average guesses</span><strong>' + stats.avgGuesses + '</strong></div>' +
+        '<div class="profile-stat-row"><span>Best score</span><strong>' + stats.bestScore + '</strong></div>' +
+        '<div class="profile-stat-row"><span>Average score</span><strong>' + stats.avgScore + '</strong></div>' +
+      '</div>';
+    }
+    return '<div class="profile-stats">' +
+      '<div class="profile-stat-row"><span>Games played</span><strong>' + stats.played + '</strong></div>' +
+      '<div class="profile-stat-row"><span>Best time</span><strong>' + Daily.formatTime(stats.bestTime) + '</strong></div>' +
+      '<div class="profile-stat-row"><span>Average time</span><strong>' + Daily.formatTime(stats.avgTime) + '</strong></div>' +
+      '<div class="profile-stat-row"><span>Average hints</span><strong>' + stats.avgHints + '</strong></div>' +
+      '<div class="profile-stat-row"><span>Best score</span><strong>' + stats.bestScore + '</strong></div>' +
+      '<div class="profile-stat-row"><span>Average score</span><strong>' + stats.avgScore + '</strong></div>' +
+    '</div>';
+  }
+
+  function renderReviewFooter(container, ctx, gameId, result) {
+    var panel = container.querySelector('.game-panel');
+    if (!panel || panel.querySelector('.game-review-bar')) return;
+    panel.classList.add('game-review-state');
+    var g = global.Games[gameId];
+    var bar = document.createElement('div');
+    bar.className = 'game-review-bar';
+    bar.innerHTML =
+      '<p class="game-review-result">' + formatReviewResult(gameId, result) + '</p>' +
+      '<div class="game-review-stats">' +
+        '<p class="game-review-stats-title">Your ' + (g ? g.name : gameId) + ' stats (all days)</p>' +
+        renderProfileStats(ctx.user.id, gameId) +
+      '</div>' +
+      '<button type="button" class="btn btn-secondary" id="btn-review-home">Back to Games</button>';
+    panel.appendChild(bar);
+    bar.querySelector('#btn-review-home').onclick = function () { navigate(''); };
   }
 
   function navigate(route) {
@@ -67,7 +120,7 @@
       pageTitle.textContent = 'Games';
       renderHub();
     } else if (route === 'leaderboard') {
-      pageTitle.textContent = 'Leaderboard';
+      pageTitle.textContent = 'Profile Stats';
       renderLeaderboardPage();
     } else if (route.indexOf('play/') === 0) {
       var gameId = route.split('/')[1];
@@ -113,8 +166,8 @@
       '<div class="game-grid">' + gamesHtml + '</div>' +
       '<div class="section-title">Family</div>' +
       '<button class="game-card" id="btn-leaderboard">' +
-        '<div class="game-icon pinpoint">🏆</div>' +
-        '<div class="game-info"><h3>Leaderboard</h3><p>Compare Dad, George & Grace</p></div>' +
+        '<div class="game-icon pinpoint">📊</div>' +
+        '<div class="game-info"><h3>Profile Stats</h3><p>Best & average scores across all days</p></div>' +
       '</button>' +
       '<p class="muted" style="margin-top:20px;text-align:center;font-size:.8rem">' +
         (GameStorage.PERSIST_ENABLED
@@ -129,18 +182,24 @@
   }
 
   function renderLeaderboardPage() {
+    var user = GameStorage.getCurrentUser();
     var tabs = GAME_ORDER.map(function (id, i) {
       var g = global.Games[id];
       return '<button class="tab' + (i === 0 ? ' active' : '') + '" data-tab="' + id + '">' + g.name + '</button>';
     }).join('');
 
-    main.innerHTML = '<div class="tabs" id="tabs">' + tabs + '</div><div id="lb-content"></div>';
+    main.innerHTML =
+      '<p class="muted" style="margin-bottom:12px">Stats for <strong>' + user.name + '</strong> · switch player via profile chip</p>' +
+      '<div class="tabs" id="tabs">' + tabs + '</div><div id="lb-content"></div>';
 
     function showTab(gameId) {
       main.querySelectorAll('.tab').forEach(function (t) {
         t.classList.toggle('active', t.dataset.tab === gameId);
       });
-      main.querySelector('#lb-content').innerHTML = renderLeaderboard(today, gameId);
+      var g = global.Games[gameId];
+      main.querySelector('#lb-content').innerHTML =
+        '<p class="muted" style="margin-bottom:12px">' + g.name + '</p>' +
+        renderProfileStats(user.id, gameId);
     }
 
     main.querySelectorAll('.tab').forEach(function (tab) {
@@ -175,6 +234,11 @@
   }
 
   function renderAlreadyPlayed(container, ctx, gameId, result) {
+    var game = global.Games[gameId];
+    if (game && game.renderReview) {
+      game.renderReview(container, ctx, result);
+      return;
+    }
     container.innerHTML =
       '<div class="game-panel win-screen">' +
         '<h2>Already played today!</h2>' +
@@ -182,7 +246,7 @@
           '<div class="win-stat"><div class="val">' + Daily.formatTime(result.timeMs) + '</div><div class="lbl">Time</div></div>' +
           '<div class="win-stat"><div class="val">' + result.hints + '</div><div class="lbl">Hints</div></div>' +
         '</div>' +
-        renderLeaderboard(ctx.date, gameId) +
+        renderProfileStats(ctx.user.id, gameId) +
         '<div class="share-row"><button class="btn btn-secondary" id="btn-home">Back to Games</button></div>' +
       '</div>';
     container.querySelector('#btn-home').onclick = function () { navigate(''); };
@@ -219,7 +283,10 @@
         '<div class="win-stats">' + statsHtml + '</div>' +
         '<div class="connections-played"><strong>' + played.length + ' player' + (played.length !== 1 ? 's' : '') + ' played today</strong>' +
           (names ? ': ' + names : '') + '</div>' +
-        renderLeaderboard(ctx.date, gameId) +
+        '<div class="game-review-stats">' +
+          '<p class="game-review-stats-title">Your ' + g.name + ' stats (all days)</p>' +
+          renderProfileStats(ctx.user.id, gameId) +
+        '</div>' +
         '<div class="share-row">' +
           '<button class="btn btn-primary" id="btn-share">Copy result</button>' +
           '<button class="btn btn-secondary" id="btn-home">Back to Games</button>' +
@@ -300,6 +367,9 @@
     showWin: showWin,
     renderAlreadyPlayed: renderAlreadyPlayed,
     renderLeaderboard: renderLeaderboard,
+    renderProfileStats: renderProfileStats,
+    renderReviewFooter: renderReviewFooter,
+    formatReviewResult: formatReviewResult,
     showToast: showToast
   };
 })(window);

@@ -2,16 +2,18 @@
   function render(container, ctx) {
     var puzzle = SudokuPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'sudoku', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'sudoku', existing); return; }
+    var isReview = !!existing;
 
     var n = puzzle.size;
-    var board = puzzle.puzzle.map(function (row) { return row.slice(); });
+    var board = isReview
+      ? puzzle.solution.map(function (row) { return row.slice(); })
+      : puzzle.puzzle.map(function (row) { return row.slice(); });
     var history = [];
-    var hints = 0;
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
     var hintCooldown = null;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
     var focusRc = null;
     var gridPx = GameTimer.contentWidth();
 
@@ -56,12 +58,21 @@
           GameTimer.actionBar(hints) +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'sudoku');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'sudoku');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'sudoku-solved-state');
+      }
 
       container.querySelector('#btn-reset').onclick = resetBoard;
       container.querySelector('#btn-undo').onclick = undo;
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) hintCooldown = GameTimer.bindHintCooldown(container, hint);
       renderBoard();
+      if (isReview) App.renderReviewFooter(container, ctx, 'sudoku', existing);
     }
 
     function resetBoard() {
@@ -258,5 +269,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.sudoku = { id: 'sudoku', name: 'Mini Sudoku', tagline: 'The classic game, made mini', icon: '🔢', render: render };
+  global.Games.sudoku = {
+    id: 'sudoku',
+    name: 'Mini Sudoku',
+    tagline: 'The classic game, made mini',
+    icon: '🔢',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

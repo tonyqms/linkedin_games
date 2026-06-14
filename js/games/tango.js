@@ -16,7 +16,7 @@
   function render(container, ctx) {
     var puzzle = TangoPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'tango', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'tango', existing); return; }
+    var isReview = !!existing;
 
     var n = puzzle.size;
     var board = [];
@@ -24,16 +24,20 @@
     for (var r = 0; r < n; r++) {
       board[r] = [];
       for (var c = 0; c < n; c++) {
-        var given = puzzle.givens.find(function (g) { return g.r === r && g.c === c; });
-        board[r][c] = given ? given.value : -1;
+        if (isReview) {
+          board[r][c] = puzzle.solution[r][c];
+        } else {
+          var given = puzzle.givens.find(function (g) { return g.r === r && g.c === c; });
+          board[r][c] = given ? given.value : -1;
+        }
       }
     }
 
-    var hints = 0;
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
     var hintCooldown = null;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
     var hintMessage = '';
     var hintTarget = null;
     var GRID_GAP = 4;
@@ -75,13 +79,22 @@
           '</details>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'tango');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'tango');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped', 'tango-solved-state');
+      }
 
       container.querySelector('#btn-reset').onclick = reset;
       container.querySelector('#btn-undo').onclick = undo;
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) hintCooldown = GameTimer.bindHintCooldown(container, hint);
       renderBoard();
       renderHintSlot();
+      if (isReview) App.renderReviewFooter(container, ctx, 'tango', existing);
     }
 
     function renderHintSlot() {
@@ -255,5 +268,12 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.tango = { id: 'tango', name: 'Tango', tagline: 'Harmonize the grid', icon: '☀️', render: render };
+  global.Games.tango = {
+    id: 'tango',
+    name: 'Tango',
+    tagline: 'Harmonize the grid',
+    icon: '☀️',
+    render: render,
+    renderReview: function (container, ctx, result) { render(container, ctx); }
+  };
 })(window);

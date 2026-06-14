@@ -13,16 +13,20 @@
     ]
   };
 
-  function buildWalls(rows, cols) {
+  function emptyWalls(rows, cols) {
     var walls = [];
     for (var r = 0; r < rows; r++) {
       walls[r] = [];
       for (var c = 0; c < cols; c++) walls[r][c] = false;
     }
-    if (rows >= 6 && cols >= 6) {
-      walls[0][2] = walls[0][3] = walls[1][2] = walls[1][3] = true;
-      walls[4][2] = walls[4][3] = walls[5][2] = walls[5][3] = true;
-    }
+    return walls;
+  }
+
+  function wallsFromCells(rows, cols, cells) {
+    var walls = emptyWalls(rows, cols);
+    cells.forEach(function (p) {
+      if (p[0] >= 0 && p[0] < rows && p[1] >= 0 && p[1] < cols) walls[p[0]][p[1]] = true;
+    });
     return walls;
   }
 
@@ -32,6 +36,122 @@
       for (var c = 0; c < cols; c++)
         if (!walls[r][c]) cells.push([r, c]);
     return cells;
+  }
+
+  function isConnectedActive(active) {
+    if (!active.length) return false;
+    var set = {};
+    active.forEach(function (p) { set[p[0] + ',' + p[1]] = true; });
+    var seen = {};
+    var queue = [active[0]];
+    seen[active[0][0] + ',' + active[0][1]] = true;
+    var head = 0;
+    while (head < queue.length) {
+      var p = queue[head++];
+      [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) {
+        var nr = p[0] + d[0];
+        var nc = p[1] + d[1];
+        var key = nr + ',' + nc;
+        if (set[key] && !seen[key]) {
+          seen[key] = true;
+          queue.push([nr, nc]);
+        }
+      });
+    }
+    return Object.keys(seen).length === active.length;
+  }
+
+  // 8 wall cells on 6×6 → 28 playable cells (3+4+6+7+8 letter lengths).
+  var WALL_TEMPLATES = [
+    {
+      id: 'h',
+      cells: [[0, 2], [0, 3], [1, 2], [1, 3], [4, 2], [4, 3], [5, 2], [5, 3]]
+    },
+    {
+      id: 'ring',
+      cells: [[2, 2], [2, 3], [3, 2], [3, 3], [0, 2], [0, 3], [5, 2], [5, 3]]
+    },
+    {
+      id: 'c-left',
+      cells: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [0, 1], [1, 1]]
+    },
+    {
+      id: 'c-right',
+      cells: [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [0, 4], [1, 4]]
+    },
+    {
+      id: 't-top',
+      cells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3]]
+    },
+    {
+      id: 't-bottom',
+      cells: [[5, 0], [5, 1], [5, 2], [5, 3], [5, 4], [5, 5], [4, 2], [4, 3]]
+    },
+    {
+      id: 'corners-tl-br',
+      cells: [[0, 0], [0, 1], [1, 0], [1, 1], [4, 4], [4, 5], [5, 4], [5, 5]]
+    },
+    {
+      id: 'corners-tr-bl',
+      cells: [[0, 4], [0, 5], [1, 4], [1, 5], [4, 0], [4, 1], [5, 0], [5, 1]]
+    },
+    {
+      id: 'i-upper',
+      cells: [[0, 2], [0, 3], [1, 2], [1, 3], [2, 2], [2, 3], [3, 2], [3, 3]]
+    },
+    {
+      id: 'i-lower',
+      cells: [[2, 2], [2, 3], [3, 2], [3, 3], [4, 2], [4, 3], [5, 2], [5, 3]]
+    },
+    {
+      id: 'plus',
+      cells: [[2, 2], [2, 3], [3, 2], [3, 3], [1, 1], [1, 4], [4, 1], [4, 4]]
+    },
+    {
+      id: 'u-left',
+      cells: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [5, 1], [4, 1]]
+    },
+    {
+      id: 'u-right',
+      cells: [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [5, 4], [4, 4]]
+    },
+    {
+      id: 'notch-right',
+      cells: [[0, 4], [0, 5], [1, 4], [1, 5], [2, 4], [2, 5], [3, 4], [3, 5]]
+    },
+    {
+      id: 'bar-center',
+      cells: [[1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3]]
+    }
+  ];
+
+  function validTemplates(rows, cols) {
+    var need = rows * cols - LENGTHS.reduce(function (a, b) { return a + b; }, 0);
+    return WALL_TEMPLATES.filter(function (tpl) {
+      if (tpl.cells.length !== need) return false;
+      var walls = wallsFromCells(rows, cols, tpl.cells);
+      var active = activeCells(walls, rows, cols);
+      return active.length === LENGTHS.reduce(function (a, b) { return a + b; }, 0) && isConnectedActive(active);
+    });
+  }
+
+  function buildWalls(rows, cols, rng) {
+    var options = validTemplates(rows, cols);
+    if (!options.length) {
+      return wallsFromCells(rows, cols, WALL_TEMPLATES[0].cells);
+    }
+    var tpl = rng.pick(options);
+    return wallsFromCells(rows, cols, tpl.cells);
+  }
+
+  function wallFingerprint(walls) {
+    var coords = [];
+    for (var r = 0; r < walls.length; r++) {
+      for (var c = 0; c < walls[r].length; c++) {
+        if (walls[r][c]) coords.push(r + ',' + c);
+      }
+    }
+    return coords.sort().join('|');
   }
 
   function adjacent(a, b) {
@@ -164,7 +284,7 @@
       return PuzzleDedup.generate('wend', dateStr, function (attempt) {
         var rng = RNG.create(Daily.seed('wend', dateStr, attempt));
         var rows = 6, cols = 6;
-        var walls = buildWalls(rows, cols);
+        var walls = buildWalls(rows, cols, rng);
         var active = activeCells(walls, rows, cols);
 
         for (var i = 0; i < 80; i++) {
@@ -176,11 +296,16 @@
           if (validate(puzzle)) return puzzle;
         }
 
-        var curated = buildFromPaths(rows, cols, walls, CURATED.paths, CURATED.words);
-        if (!validate(curated)) throw new Error('Wend curated puzzle invalid');
-        return curated;
+        var fallbackTpl = rng.pick(validTemplates(rows, cols));
+        var fallbackWalls = wallsFromCells(rows, cols, fallbackTpl.cells);
+        var curated = buildFromPaths(rows, cols, fallbackWalls, CURATED.paths, CURATED.words);
+        if (validate(curated)) return curated;
+
+        var curatedH = buildFromPaths(rows, cols, wallsFromCells(rows, cols, WALL_TEMPLATES[0].cells), CURATED.paths, CURATED.words);
+        if (!validate(curatedH)) throw new Error('Wend curated puzzle invalid');
+        return curatedH;
       }, function (p) {
-        return p.words.join('|');
+        return wallFingerprint(p.walls) + '#' + p.words.join('|');
       });
     }
   };

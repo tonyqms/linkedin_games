@@ -175,8 +175,11 @@
     return p.r1 + ',' + p.c1 + '-' + p.r2 + ',' + p.c2;
   }
 
-  /** Pick a random mix of = and × on adjacent edges; prefer pairs between empty cells. */
-  function constraintsForPuzzle(solution, n, rng, givenSet) {
+  /** Pick a random mix of = and × on adjacent edges; fewer signs = harder. */
+  function constraintsForPuzzle(solution, n, rng, givenSet, dateStr) {
+    var diff = dateStr ? Daily.difficulty(dateStr) : 'medium';
+    var targetMin = diff === 'hard' ? 3 : diff === 'medium' ? 4 : 5;
+    var targetMax = diff === 'hard' ? 6 : diff === 'medium' ? 8 : 10;
     var bothEmpty = [];
     var mixed = [];
     var bothGiven = [];
@@ -193,8 +196,8 @@
     mixed = rng.shuffle(mixed);
     bothGiven = rng.shuffle(bothGiven);
 
-    var target = rng.int(10, 18);
-    var minEmpty = Math.min(bothEmpty.length, rng.int(6, Math.max(6, target - 4)));
+    var target = rng.int(targetMin, targetMax);
+    var minEmpty = Math.min(bothEmpty.length, rng.int(1, Math.max(1, target - 2)));
     var chosen = bothEmpty.slice(0, minEmpty);
     var used = {};
     chosen.forEach(function (p) { used[pairKey(p)] = true; });
@@ -207,9 +210,9 @@
       chosen.push(rest[i]);
     }
 
-    if (chosen.length < 8) {
+    if (chosen.length < 3) {
       var extra = rng.shuffle(bothEmpty.concat(mixed));
-      for (var j = 0; j < extra.length && chosen.length < 8; j++) {
+      for (var j = 0; j < extra.length && chosen.length < 3; j++) {
         var k = pairKey(extra[j]);
         if (used[k]) continue;
         used[k] = true;
@@ -460,7 +463,7 @@
     return false;
   }
 
-  function buildPuzzle(rng) {
+  function buildPuzzle(rng, dateStr) {
     var n = N;
     var solution = generateSolution(n, rng);
     if (!solution) return null;
@@ -479,7 +482,7 @@
       givens.forEach(function (g) { givenSet[g.r + ',' + g.c] = true; });
 
       for (var cTry = 0; cTry < 6; cTry++) {
-        var constraints = constraintsForPuzzle(solution, n, rng, givenSet);
+        var constraints = constraintsForPuzzle(solution, n, rng, givenSet, dateStr);
         var puzzle = { size: n, solution: solution, constraints: constraints, givens: givens };
         if (countSolutions(puzzle, 2) !== 1) continue;
         if (!isLogicSolvable(puzzle)) continue;
@@ -494,7 +497,7 @@
       return PuzzleDedup.generate('tango', dateStr, function (attempt) {
         var rng = RNG.create(Daily.seed('tango', dateStr, attempt));
         for (var i = 0; i < 80; i++) {
-          var puzzle = buildPuzzle(rng);
+          var puzzle = buildPuzzle(rng, dateStr);
           if (puzzle) return puzzle;
         }
         var fallback = generateSolution(N, rng);
@@ -502,7 +505,7 @@
         return {
           size: N,
           solution: fallback,
-          constraints: constraintsForPuzzle(fallback, N, rng, givenSet),
+          constraints: constraintsForPuzzle(fallback, N, rng, givenSet, dateStr),
           givens: [{ r: 0, c: 0, value: fallback[0][0] }]
         };
       }, function (p) {

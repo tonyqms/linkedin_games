@@ -18,15 +18,15 @@
   function render(container, ctx) {
     var puzzle = ZipPuzzle.generate(ctx.date);
     var existing = GameStorage.getResult(ctx.date, 'zip', ctx.user.id);
-    if (existing) { App.renderAlreadyPlayed(container, ctx, 'zip', existing); return; }
+    var isReview = !!existing;
 
-    var userPath = [];
-    var hints = 0;
+    var userPath = isReview ? puzzle.path.map(function (p) { return p.slice(); }) : [];
+    var hints = isReview ? (existing.hints || 0) : 0;
     var timer = null;
     var hintCooldown = null;
     var dragging = false;
-    var solved = false;
-    var solvedData = null;
+    var solved = isReview;
+    var solvedData = isReview ? existing : null;
     var gap = 2;
     var pad = 2;
     var boardDims = ZipPuzzle.boardPx(puzzle.rows, puzzle.cols);
@@ -58,20 +58,34 @@
           GameTimer.actionBar(hints) +
           '<div class="how-to-play zip-legend">' +
             '<div class="legend-row">' +
-              '<span class="zip-legend-item"><span class="zip-dot-demo">1</span><span class="zip-dot-demo">2</span> Connect the dots in order</span>' +
+              '<span class="zip-legend-item"><span class="zip-dot-demo">1</span><span class="zip-dot-demo">2</span> Connect the dots in order · finish on the last number</span>' +
               '<span class="zip-legend-item"><span class="zip-fill-demo"></span> Fill every cell</span>' +
               '<span class="zip-legend-item"><span class="zip-wall-demo"></span> Thick borders block your path</span>' +
+              '<span class="zip-legend-item">Tap a cell on your path to rewind</span>' +
             '</div>' +
           '</div>' +
         '</div>';
 
-      timer = GameTimer.createForGame(container, ctx, 'zip');
+      timer = isReview ? null : GameTimer.createForGame(container, ctx, 'zip');
+      if (isReview) {
+        var tel = container.querySelector('.game-timer-val');
+        if (tel) {
+          tel.textContent = Daily.formatTimer(existing.timeMs);
+          tel.classList.add('timer-frozen');
+        }
+        container.querySelector('.game-panel').classList.add('game-timer-stopped');
+      }
 
       container.querySelector('#btn-reset').onclick = resetPath;
       container.querySelector('#btn-undo').onclick = undo;
-      hintCooldown = GameTimer.bindHintCooldown(container, hint);
+      if (!isReview) hintCooldown = GameTimer.bindHintCooldown(container, hint);
       bindDrag();
       renderBoard();
+      if (isReview) {
+        var inner = container.querySelector('#zip-inner');
+        if (inner) inner.classList.add('zip-complete');
+        App.renderReviewFooter(container, ctx, 'zip', existing);
+      }
     }
 
     function resetPath() {
@@ -105,6 +119,16 @@
       var board = container.querySelector('#zip-board');
       if (!cell || !board || !board.contains(cell)) return null;
       return [+cell.dataset.r, +cell.dataset.c];
+    }
+
+    function jumpToPathStep(r, c) {
+      var key = r + ',' + c;
+      var onPath = pathSet();
+      if (!onPath.hasOwnProperty(key)) return false;
+      var idx = onPath[key];
+      if (idx >= userPath.length - 1) return false;
+      userPath = userPath.slice(0, idx + 1);
+      return true;
     }
 
     function extendPath(r, c) {
@@ -144,9 +168,16 @@
         dragging = true;
         try { inner.setPointerCapture(e.pointerId); } catch (err) {}
         var cell = cellFromEvent(e);
-        if (cell && extendPath(cell[0], cell[1])) {
-          renderBoard();
-          checkWin();
+        if (cell) {
+          if (jumpToPathStep(cell[0], cell[1])) {
+            renderBoard();
+            e.preventDefault();
+            return;
+          }
+          if (extendPath(cell[0], cell[1])) {
+            renderBoard();
+            checkWin();
+          }
         }
         e.preventDefault();
       }
@@ -250,10 +281,13 @@
 
     function renderBoard() {
       var board = container.querySelector('#zip-board');
+      var onPath = pathSet();
       var html = '';
       for (var r = 0; r < puzzle.rows; r++) {
         for (var c = 0; c < puzzle.cols; c++) {
-          html += '<div class="zip-cell" style="width:' + cellPx + 'px;height:' + cellPx + 'px" data-r="' + r + '" data-c="' + c + '"></div>';
+          var key = r + ',' + c;
+          var onCls = onPath.hasOwnProperty(key) && !solved ? ' zip-on-path' : '';
+          html += '<div class="zip-cell' + onCls + '" style="width:' + cellPx + 'px;height:' + cellPx + 'px" data-r="' + r + '" data-c="' + c + '"></div>';
         }
       }
       board.innerHTML = html;
@@ -307,5 +341,14 @@
   }
 
   global.Games = global.Games || {};
-  global.Games.zip = { id: 'zip', name: 'Zip', tagline: 'Complete the path', icon: '⚡', render: render };
+  global.Games.zip = {
+    id: 'zip',
+    name: 'Zip',
+    tagline: 'Complete the path',
+    icon: '⚡',
+    render: render,
+    renderReview: function (container, ctx, result) {
+      render(container, ctx);
+    }
+  };
 })(window);

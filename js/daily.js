@@ -1,6 +1,6 @@
 (function (global) {
   // Bump when puzzle algorithms change so today's set refreshes on deploy.
-  var PUZZLE_GEN_VERSION = 2;
+  var PUZZLE_GEN_VERSION = 4;
 
   function pad(n) { return n < 10 ? '0' + n : String(n); }
 

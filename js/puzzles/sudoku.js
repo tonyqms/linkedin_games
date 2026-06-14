@@ -134,8 +134,8 @@
   }
 
   function buildOnce(dateStr, attempt) {
-    var targetHoles = Daily.difficulty(dateStr) === 'hard' ? 22
-      : Daily.difficulty(dateStr) === 'medium' ? 18 : 14;
+    var targetHoles = Daily.difficulty(dateStr) === 'hard' ? 26
+      : Daily.difficulty(dateStr) === 'medium' ? 22 : 18;
 
     for (var inner = 0; inner < 24; inner++) {
       var seed = Daily.seed('sudoku', dateStr, attempt) + (inner ? ':i' + inner : '');
@@ -162,7 +162,7 @@
     }
     solve(g2, fallback);
     var sol = g2.map(function (row) { return row.slice(); });
-    var puz = makePuzzle(sol, fallback, 14) || sol.map(function (row, ri) {
+    var puz = makePuzzle(sol, fallback, 18) || sol.map(function (row, ri) {
       return row.map(function (v, ci) {
         return (ri + ci) % 3 === 0 ? 0 : v;
       });

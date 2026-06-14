@@ -503,7 +503,18 @@
     { top: 'LAND', bottom: 'MARK', compound: 'landmark' },
     { top: 'BOOK', bottom: 'MARK', compound: 'bookmark' },
     { top: 'LIFE', bottom: 'BOAT', compound: 'lifeboat' },
-    { top: 'LIFE', bottom: 'TIME', compound: 'lifetime' }
+    { top: 'LIFE', bottom: 'TIME', compound: 'lifetime' },
+    { top: 'FIRE', bottom: 'BALL', compound: 'fireball' },
+    { top: 'COOK', bottom: 'BOOK', compound: 'cookbook' },
+    { top: 'FARM', bottom: 'LAND', compound: 'farmland' },
+    { top: 'FIRE', bottom: 'WOOD', compound: 'firewood' },
+    { top: 'KICK', bottom: 'BACK', compound: 'kickback' },
+    { top: 'LIFE', bottom: 'LINE', compound: 'lifeline' },
+    { top: 'MAIN', bottom: 'LAND', compound: 'mainland' },
+    { top: 'PASS', bottom: 'PORT', compound: 'passport' },
+    { top: 'POST', bottom: 'CARD', compound: 'postcard' },
+    { top: 'ROCK', bottom: 'BAND', compound: 'rockband' },
+    { top: 'WILD', bottom: 'LIFE', compound: 'wildlife' }
   ];
 
   var COMPOUND_CLUES = {
@@ -514,7 +525,18 @@
     landmark: 'Famous sight that marks a place',
     bookmark: 'Ribbon or card that saves your page',
     lifeboat: 'Small rescue vessel on a ship',
-    lifetime: 'Entire span of a person\'s life'
+    lifetime: 'Entire span of a person\'s life',
+    fireball: 'Blazing sphere, or a fast pitch in baseball',
+    cookbook: 'Book full of recipes to follow',
+    farmland: 'Open fields used for growing crops',
+    firewood: 'Logs chopped and stacked for burning',
+    kickback: 'Illegal payment for a shady favor',
+    lifeline: 'Rope thrown to rescue someone drowning',
+    mainland: 'Large continuous body of land',
+    passport: 'Travel document that proves identity',
+    postcard: 'Picture card sent through the mail',
+    rockband: 'Group that plays loud guitar music',
+    wildlife: 'Animals living freely in nature'
   };
 
   function differByOne(a, b) {
@@ -541,46 +563,50 @@
     { chain: ['WIFE', 'WISE', 'RISE', 'RIDE', 'TIDE'], top: 'LIFE', bottom: 'TIME', compound: 'lifetime' }
   ];
 
-  function compoundMatchesForChain(chain) {
-    var used = {};
-    chain.forEach(function (w) { used[w] = true; });
-    return COMPOUND_PAIRS.filter(function (pair) {
-      if (used[pair.top] || used[pair.bottom]) return false;
-      if (!clueFor(pair.top) || !clueFor(pair.bottom)) return false;
-      return differByOne(chain[0], pair.top) && differByOne(chain[4], pair.bottom);
+  function randomChainForPair(rng, pair) {
+    var starts = CLUED_WORDS.filter(function (w) {
+      return differByOne(w, pair.top);
     });
+    if (!starts.length) return null;
+    var start = rng.pick(starts);
+    var chain = [start];
+    var used = {};
+    used[start] = true;
+    used[pair.top] = true;
+    used[pair.bottom] = true;
+
+    for (var step = 0; step < 4; step++) {
+      var last = chain[chain.length - 1];
+      var neighbors = CLUED_WORDS.filter(function (w) {
+        return !used[w] && differByOne(last, w);
+      });
+      if (!neighbors.length) return null;
+      var next = rng.pick(neighbors);
+      chain.push(next);
+      used[next] = true;
+    }
+
+    if (chain.length !== 5 || !differByOne(chain[4], pair.bottom)) return null;
+    return chain;
   }
 
   function buildLadder(rng) {
-    for (var attempt = 0; attempt < 500; attempt++) {
-      var start = rng.pick(CLUED_WORDS);
-      var chain = [start];
-      var used = {};
-      used[start] = true;
-      for (var step = 0; step < 4; step++) {
-        var last = chain[chain.length - 1];
-        var neighbors = CLUED_WORDS.filter(function (w) {
-          return !used[w] && differByOne(last, w);
-        });
-        if (!neighbors.length) break;
-        var next = rng.pick(neighbors);
-        chain.push(next);
-        used[next] = true;
+    var pairs = shuffle(COMPOUND_PAIRS.slice(), rng);
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var pair = pairs[pi];
+      if (!clueFor(pair.top) || !clueFor(pair.bottom)) continue;
+      for (var attempt = 0; attempt < 120; attempt++) {
+        var chain = randomChainForPair(rng, pair);
+        if (!chain) continue;
+        return {
+          chain: chain,
+          top: pair.top,
+          bottom: pair.bottom,
+          compound: pair.compound
+        };
       }
-      if (chain.length !== 5) continue;
-
-      var pairs = compoundMatchesForChain(chain);
-      if (!pairs.length) continue;
-
-      var pair = rng.pick(pairs);
-      return {
-        chain: chain,
-        top: pair.top,
-        bottom: pair.bottom,
-        compound: pair.compound
-      };
     }
-    return rng.pick(CURATED);
+    return null;
   }
 
   function shuffle(arr, rng) {
@@ -597,7 +623,10 @@
     generate: function (dateStr) {
       return PuzzleDedup.generate('crossclimb', dateStr, function (attempt) {
         var rng = RNG.create(Daily.seed('crossclimb', dateStr, attempt));
-        var raw = (attempt === 0 && rng.next() < 0.35) ? rng.pick(CURATED) : buildLadder(rng);
+        var raw = buildLadder(rng);
+        if (!raw) {
+          raw = CURATED[(attempt + Daily.epochDay(dateStr)) % CURATED.length];
+        }
         var chain = raw.chain;
         var len = chain[0].length;
 

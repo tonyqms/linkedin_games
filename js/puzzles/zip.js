@@ -251,8 +251,8 @@
           path = path.slice().reverse();
         }
 
-        var walls = buildWalls(path, rows, cols, rng, diff);
         var waypoints = buildWaypoints(path, rng);
+        var walls = buildWalls(path, rows, cols, rng, diff);
         var wpMap = {};
         waypoints.forEach(function (w) { wpMap[w.r + ',' + w.c] = w.num; });
 
@@ -292,7 +292,14 @@
           nextWp++;
         }
       }
-      return nextWp === puzzle.waypoints.length + 1;
+      return nextWp === puzzle.waypoints.length + 1 &&
+        ZipPuzzle.pathMustEndAtLastWaypoint(puzzle, userPath);
+    },
+    pathMustEndAtLastWaypoint: function (puzzle, userPath) {
+      if (!userPath.length || !puzzle.waypoints.length) return false;
+      var lastWp = puzzle.waypoints[puzzle.waypoints.length - 1];
+      var last = userPath[userPath.length - 1];
+      return last[0] === lastWp.r && last[1] === lastWp.c;
     },
     solutionRespectsWalls: solutionRespectsWalls
   };
